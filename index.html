@@ -123,7 +123,7 @@
 </div>
 </section>
 
-<section class="panel" id="panel-archive"><div class="panel-head"><h3>書房備份</h3><span class="section-kicker">KEEP YOUR WORDS</span></div><div class="grid"><div class="card"><div class="section-kicker">匯出</div><h3 class="mini-title">收藏備份</h3><p class="mini-text">將詩詞資料匯出成 JSON 檔，方便轉存到電腦或其他設備。</p><div class="action-row"><button class="btn primary" id="exportBtn">匯出詩詞備份</button><button class="btn" id="exportFullBackup">匯出完整書房備份</button></div></div><div class="card"><div class="section-kicker">匯入</div><h3 class="mini-title">還原收藏</h3><p class="mini-text">選擇先前匯出的 JSON 備份。匯入時會合併資料，不會刪除現有作品。</p><div class="action-row"><label class="btn" for="importFile">選擇備份檔</label><input class="hidden" type="file" id="importFile" accept=".json,application/json"><p class="mini-text" style="margin-top:10px">完整書房備份包含詩詞、小說、閱讀進度與閱讀設定，可在此還原。</p><label class="btn" for="importFullBackupFile" style="display:inline-block;margin-top:8px">還原完整書房備份</label><input class="hidden" type="file" id="importFullBackupFile" accept=".json,application/json"></div></div></div><div class="card" style="margin-top:14px"><div class="section-kicker">使用說明</div><p class="mini-text">詩詞收藏與已載入的韻書資料存在這台 iPad 的 Safari 本機儲存空間。首次下載韻書需要網路；下載完成後可離線查詢。清除 Safari 網站資料、重置設備或更換瀏覽器前，請分別匯出詩詞備份與韻書字庫備份。</p></div></section>
+<section class="panel" id="panel-archive"><div class="panel-head"><h3>書房備份</h3><span class="section-kicker">KEEP YOUR WORDS</span></div><div class="grid"><div class="card"><div class="section-kicker">匯出</div><h3 class="mini-title">收藏備份</h3><p class="mini-text">將詩詞資料匯出成 JSON 檔，方便轉存到電腦或其他設備。</p><div class="action-row"><button class="btn primary" id="exportBtn">匯出詩詞備份</button><button class="btn" id="exportFullBackup">匯出完整書房備份</button></div></div><div class="card"><div class="section-kicker">匯入</div><h3 class="mini-title">還原收藏</h3><p class="mini-text">選擇先前匯出的 JSON 備份。匯入時會合併資料，不會刪除現有作品。</p><div class="action-row"><label class="btn" for="importFile">選擇備份檔</label><input class="hidden" type="file" id="importFile" accept=".json,application/json"><p class="mini-text" style="margin-top:10px">完整書房備份包含詩詞、小說、閱讀進度與閱讀設定，可在此還原。</p><label class="btn" for="importFullBackupFile" style="display:inline-block;margin-top:8px">還原完整書房備份</label><input class="hidden" type="file" id="importFullBackupFile" accept=".json,application/json"><p class="mini-text" id="backupStatus" role="status" aria-live="polite" style="margin-top:10px">尚未匯入備份。</p></div></div></div><div class="card" style="margin-top:14px"><div class="section-kicker">使用說明</div><p class="mini-text">詩詞收藏與已載入的韻書資料存在這台 iPad 的 Safari 本機儲存空間。首次下載韻書需要網路；下載完成後可離線查詢。清除 Safari 網站資料、重置設備或更換瀏覽器前，請分別匯出詩詞備份與韻書字庫備份。</p></div></section>
 </main>
 <footer class="footer"><span>拾詞・私人書房 v3.5 · 匯入修正版</span><span>韻書資料：chinese_word_rhyme（MIT） · 繁簡字表：OpenCC（Apache-2.0）</span></footer>
 </div><div class="toast" id="toast"></div>
@@ -282,7 +282,52 @@ async function importNovelBackup(file){try{await openNovelDB();const data=JSON.p
 async function saveNovelRecord(){const b=novels[currentNovelIndex];if(!b)return;try{await novelTx('readwrite',st=>st.put(b))}catch(e){document.getElementById('novelNoteStatus').textContent='儲存失敗：'+e.message}}
 function addNovelBookmark(){const b=novels[currentNovelIndex];if(!b)return;b.bookmarks=b.bookmarks||[];const y=document.getElementById('novelBody').scrollTop;b.bookmarks.push({position:y,label:'位置 '+Math.round(y)+' · '+new Date().toLocaleString('zh-TW')});saveNovelRecord();renderNovelBookmarks();toast('已加入書籤')}
 function exportFullBackup(){const progress={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('shici_novel_progress_'))progress[k]=localStorage.getItem(k)}downloadJSON({app:'拾詞私人書房',version:5,exported:new Date().toISOString(),poems,books:novels,localSettings:{font:localStorage.getItem('shici_novel_font'),line:localStorage.getItem('shici_novel_line'),night:localStorage.getItem('shici_novel_night')},progress},'literary-study-full-backup.json');toast('完整書房備份已匯出')}
-async function importFullBackup(file){try{const data=JSON.parse(await file.text());const incoming=Array.isArray(data.poems)?data.poems:[];const incomingBooks=Array.isArray(data.books)?data.books:[];if(!incoming.length&&!incomingBooks.length)throw new Error('這個檔案沒有可匯入的詩詞或小說資料');let added=0;if(incoming.length){const map=new Map(poems.map(x=>[String(x.id),x]));incoming.forEach((p,i)=>{if(p&&p.title&&p.text){const id=String(p.id||('restore-'+Date.now()+'-'+i));map.set(id,{...p,id,title:String(p.title),author:String(p.author||''),type:String(p.type||(data.collection?'宋詞':'原創')),form:String(p.form||''),text:String(p.text),note:String(p.note||''),journal:String(p.journal||''),versions:Array.isArray(p.versions)?p.versions:[]});added++}});poems=[...map.values()];save();stats();document.getElementById('searchInput').value='';document.getElementById('filterSelect').value='all';document.getElementById('yearFilter').value='all';renderList();renderTimeline()}if(incomingBooks.length){await openNovelDB();for(const b of incomingBooks){if(b&&b.title&&typeof b.text==='string'){const item={bookmarks:[],...b};await novelTx('readwrite',st=>st.put(item))}}const req=novelDb.transaction(NOVEL_STORE,'readonly').objectStore(NOVEL_STORE).getAll();novels=await new Promise((res,rej)=>{req.onsuccess=()=>res(req.result||[]);req.onerror=()=>rej(req.error)});renderNovels()}const st=data.localSettings||{};if(st.font)localStorage.setItem('shici_novel_font',st.font);if(st.line)localStorage.setItem('shici_novel_line',st.line);if(st.night)localStorage.setItem('shici_novel_night',st.night);Object.entries(data.progress||{}).forEach(([k,v])=>localStorage.setItem(k,String(v)));if(incoming.length)showTab('collection');toast(`匯入完成：新增／更新 ${added} 首，作品總數 ${poems.length} 首`)}catch(e){toast('匯入失敗：'+e.message)}}
+async function importFullBackup(file){
+ try{
+  const raw=await readJSONFile(file);
+  const data=raw&&typeof raw==='object'?raw:{};
+  // Accept both full-room backups and the dedicated classic-poetry collection format.
+  const incoming=Array.isArray(data.poems)?data.poems:(Array.isArray(data)?data:[]);
+  const incomingBooks=Array.isArray(data.books)?data.books:[];
+  if(!incoming.length&&!incomingBooks.length)throw new Error('檔案內找不到 poems 或 books 資料；請確認選取的是 JSON 備份檔。');
+  let added=0,skipped=0;
+  if(incoming.length){
+   const map=new Map(poems.map(x=>[String(x.id),x]));
+   incoming.forEach((p,i)=>{
+    if(p&&String(p.title||'').trim()&&String(p.text||'').trim()){
+     const id=String(p.id||('restore-'+Date.now()+'-'+i));
+     map.set(id,{...p,id,title:String(p.title),author:String(p.author||''),type:String(p.type||(data.collection?'宋詞':'原創')),form:String(p.form||''),text:String(p.text),note:String(p.note||''),journal:String(p.journal||''),versions:Array.isArray(p.versions)?p.versions:[]});added++;
+    }else skipped++;
+   });
+   poems=[...map.values()];save();stats();
+   // Always clear filters so imported items are immediately visible.
+   document.getElementById('searchInput').value='';
+   document.getElementById('filterSelect').value='all';
+   document.getElementById('yearFilter').value='all';
+   document.getElementById('poemSort').value='new';
+   renderList();renderTimeline();
+  }
+  if(incomingBooks.length){
+   await openNovelDB();
+   for(const b of incomingBooks){if(b&&b.title&&typeof b.text==='string'){const item={bookmarks:[],...b};await novelTx('readwrite',st=>st.put(item));}else skipped++;}
+   const req=novelDb.transaction(NOVEL_STORE,'readonly').objectStore(NOVEL_STORE).getAll();
+   novels=await new Promise((res,rej)=>{req.onsuccess=()=>res(req.result||[]);req.onerror=()=>rej(req.error)});renderNovels();
+  }
+  const st=data.localSettings||{};
+  if(st.font)localStorage.setItem('shici_novel_font',st.font);
+  if(st.line)localStorage.setItem('shici_novel_line',st.line);
+  if(st.night)localStorage.setItem('shici_novel_night',st.night);
+  Object.entries(data.progress||{}).forEach(([k,v])=>localStorage.setItem(k,String(v)));
+  if(incoming.length)showTab('collection');
+  const msg=`匯入完成：讀取 ${incoming.length} 首，新增／更新 ${added} 首，略過 ${skipped} 筆；目前作品總數 ${poems.length} 首。`;
+  const status=document.getElementById('backupStatus');if(status)status.textContent=msg;
+  toast(msg);
+ }catch(e){const msg='匯入失敗：'+(e&&e.message?e.message:String(e));const status=document.getElementById('backupStatus');if(status)status.textContent=msg;toast(msg);console.error(e)}
+}
+async function readJSONFile(file){
+ if(file&&typeof file.text==='function')return JSON.parse(await file.text());
+ return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>{try{resolve(JSON.parse(String(reader.result||'')))}catch(e){reject(e)}};reader.onerror=()=>reject(reader.error||new Error('讀取檔案失敗'));reader.readAsText(file,'UTF-8')});
+}
 function dateText(){const d=new Date();document.getElementById('todayDate').textContent=`${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日`;document.getElementById('todayWeek').textContent=['星期日','星期一','星期二','星期三','星期四','星期五','星期六'][d.getDay()]}
 function renderDaily(){const p=seed[dailyIndex%seed.length];document.getElementById('dailyTitle').textContent=p.title;document.getElementById('dailyAuthor').textContent=p.author+' · 宋';document.getElementById('dailyBody').textContent=p.text;document.getElementById('dailyNote').textContent=p.note}
 function stats(){document.getElementById('totalCount').textContent=poems.length;document.getElementById('originalCount').textContent=poems.filter(p=>p.type==='原創').length;document.getElementById('songCount').textContent=poems.filter(p=>p.type==='宋詞').length}
@@ -336,7 +381,7 @@ document.getElementById('poemList').addEventListener('click',e=>{const r=e.targe
 document.getElementById('poemList').addEventListener('click',e=>{const v=e.target.closest('[data-versions]');if(v)showVersions(v.dataset.versions)});document.getElementById('timelineContent').addEventListener('click',e=>{const ed=e.target.closest('[data-timeline-edit]'),v=e.target.closest('[data-versions]');if(ed)editPoem(ed.dataset.timelineEdit);if(v)showVersions(v.dataset.versions)});document.getElementById('timelineSearch').addEventListener('input',renderTimeline);document.getElementById('timelineYear').addEventListener('change',renderTimeline);document.getElementById('timelineSort').addEventListener('change',renderTimeline);document.getElementById('closeVersions').addEventListener('click',()=>document.getElementById('versionDialog').style.display='none');document.getElementById('versionDialog').addEventListener('click',e=>{if(e.target.id==='versionDialog')e.currentTarget.style.display='none'});document.getElementById('versionList').addEventListener('click',e=>{const b=e.target.closest('[data-version-index]');if(!b)return;const id=e.currentTarget.dataset.poemId,p=poems.find(x=>x.id===id),v=p?.versions?.[Number(b.dataset.versionIndex)];if(!v)return;selectedVersionIndex=Number(b.dataset.versionIndex);document.getElementById('restoreVersion').disabled=false;document.getElementById('versionDetail').textContent=`${v.title||p.title}\n${v.savedAt||''}\n\n${v.text||''}\n\n【當時札記】\n${v.journal||'（無）'}\n\n【當時備註】\n${v.note||'（無）'}`});document.getElementById('restoreVersion').addEventListener('click',()=>{const id=document.getElementById('versionList').dataset.poemId,p=poems.find(x=>x.id===id),v=p?.versions?.[selectedVersionIndex];if(!p||!v||!confirm('確定將這個舊版本還原為目前作品？目前內容會先存入版本紀錄。'))return;p.versions=p.versions||[];p.versions.push({label:'還原前版本',savedAt:new Date().toLocaleString('zh-TW'),title:p.title,author:p.author,type:p.type,form:p.form,text:p.text,note:p.note||'',journal:p.journal||'',date:p.date||''});Object.assign(p,{title:v.title||p.title,author:v.author||'',type:v.type||'原創',form:v.form||'',text:v.text||'',note:v.note||'',journal:v.journal||'',date:v.date||'',updatedAt:Date.now()});save();renderList();renderTimeline();document.getElementById('versionDialog').style.display='none';toast('已還原舊版本')});
 document.getElementById('readerPrev').addEventListener('click',()=>renderReader(readerIndex-1));document.getElementById('readerNext').addEventListener('click',()=>renderReader(readerIndex+1));
 document.getElementById('exportBtn').addEventListener('click',()=>{const blob=new Blob([JSON.stringify({app:'拾詞私人書房',version:3,exported:new Date().toISOString(),poems},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='literary-study-poems-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('備份檔已匯出')});
-document.getElementById('importFile').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text());const incoming=Array.isArray(data)?data:data.poems;if(!Array.isArray(incoming))throw new Error('格式錯誤');const map=new Map(poems.map(p=>[p.id,p]));incoming.forEach(p=>{if(p&&p.title&&p.text){const id=p.id||('i'+Date.now()+Math.random());map.set(id,{...p,id,title:String(p.title),author:String(p.author||''),type:String(p.type||'原創'),form:String(p.form||''),text:String(p.text),note:String(p.note||''),journal:String(p.journal||''),versions:Array.isArray(p.versions)?p.versions:[]})}});poems=Array.from(map.values());save();stats();renderList();renderTimeline();toast('備份已合併匯入，共 '+incoming.filter(p=>p&&p.title&&p.text).length+' 首作品')}catch(err){toast('無法讀取，請確認備份檔格式')}e.target.value=''});
+document.getElementById('importFile').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const data=await readJSONFile(file);const incoming=Array.isArray(data)?data:data.poems;if(!Array.isArray(incoming))throw new Error('格式錯誤');const map=new Map(poems.map(p=>[p.id,p]));incoming.forEach(p=>{if(p&&p.title&&p.text){const id=p.id||('i'+Date.now()+Math.random());map.set(id,{...p,id,title:String(p.title),author:String(p.author||''),type:String(p.type||'原創'),form:String(p.form||''),text:String(p.text),note:String(p.note||''),journal:String(p.journal||''),versions:Array.isArray(p.versions)?p.versions:[]})}});poems=Array.from(map.values());save();stats();renderList();renderTimeline();toast('備份已合併匯入，共 '+incoming.filter(p=>p&&p.title&&p.text).length+' 首作品')}catch(err){toast('無法讀取，請確認備份檔格式')}e.target.value=''});
 })();
 </script>
 </body></html>
